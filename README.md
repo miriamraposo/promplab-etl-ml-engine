@@ -1,4 +1,4 @@
-# 🧠 PromptLab Engine | Intelligent Data Cleaning & Analysis Core
+# 🧠 PrompLab Engine | Intelligent Data Cleaning & Analysis Core
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python&logoColor=white)
 ![Pandas](https://img.shields.io/badge/pandas-%23150458.svg?style=for-the-badge&logo=pandas&logoColor=white)
@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Architecture](https://img.shields.io/badge/Architecture-Event%20Driven-orange?style=for-the-badge)
 
-> **Nota Técnica:** Este repositorio es un *Showcase* de la arquitectura Full Stack de algunos  de los  modulos de **PromptLab**, una plataforma comercial integral de IA actualmente en despliegue.
+> **Nota Técnica:** Este repositorio es un *Showcase* de la arquitectura Full Stack de algunos  de los  modulos de **PrompLab**, una plataforma comercial integral de IA actualmente en despliegue.
 >
 > **Objetivo:** Demostrar capacidades de Ingeniería de Software, Data Science avanzado (Supervisado/No Supervisado) y desarrollo Frontend orientado a producto.
 
