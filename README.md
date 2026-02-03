@@ -55,6 +55,8 @@ El sistema implementa una arquitectura **híbrida**: combina la velocidad de la 
 - Pipelines con `ColumnTransformer`, imputación y escalado dinámico.
 - Modelos: XGBoost, LightGBM, Random Forest.
 - Auto-balanceo con SMOTE para clases desbalanceadas.
+- La evaluación de modelos de clasificación no se basa únicamente en accuracy.  
+  Se reportan métricas completas como precision, recall, F1 (macro y weighted) y matriz de confusión para evitar conclusiones engañosas en escenarios desbalanceados.
 
 ### 6. Advanced Analytics & Vision 🕸️👁️
 - **Clustering No Supervisado:** K-Means, DBSCAN, optimización hiperparámetros.

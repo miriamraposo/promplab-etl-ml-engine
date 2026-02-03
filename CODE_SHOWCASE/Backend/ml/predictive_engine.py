@@ -1,19 +1,38 @@
 # Extracto portfolio
 
 
+
+"""
+Ejemplo de pipeline de Machine Learning con buenas prácticas.
+
+Este archivo tiene fines demostrativos:
+- Muestra cómo entrenar un modelo de ML de forma segura
+- Evita data leakage usando Pipeline + train/test split
+- Sirve como base extensible para escenarios productivos
+
+Para mantener claridad, el ejemplo se mantiene simple.
+Técnicas avanzadas como SMOTE, CV estratificado o tuning
+se aplican en el core del proyecto.
+"""
+
 import pandas as pd
 import numpy as np
+
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import accuracy_score, r2_score, mean_squared_error, mean_absolute_error
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.impute import SimpleImputer
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import OrdinalEncoder, LabelEncoder
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, r2_score, mean_squared_error, mean_absolute_error
 import joblib
 from io import BytesIO
 
 # --- Transformador Ordinal robusto y clone-safe ---
+#Incluye ejemplos de transformers custom usados en el proyecto
+
 class PredefinedOrdinalEncoder(BaseEstimator, TransformerMixin):
     """
     Codificador ordinal seguro para producción.
@@ -64,61 +83,133 @@ class SafeLabelEncoder(BaseEstimator, TransformerMixin):
     
 
 
-# --- Servicio de predicción básico ---
-class PredictionService:
+
+class MLTrainingService:
     """
-    Servicio integral para entrenamiento y predicción de modelos ML.
-    - Soporta regresión y clasificación.
-    - Pipeline incluye preprocesamiento y modelo.
+    Servicio simple de entrenamiento de modelos ML.
+    Soporta clasificación y regresión usando pipelines.
     """
-    def __init__(self):
+
+    def __init__(self, random_state: int = 42):
+        self.random_state = random_state
         self.models = {
-            "clasificacion": {"Random Forest": RandomForestClassifier(random_state=42)},
-            "regresion": {"Random Forest": RandomForestRegressor(random_state=42)},
+            "clasificacion": RandomForestClassifier(
+                n_estimators=200,
+                random_state=random_state,
+                n_jobs=-1
+            ),
+            "regresion": RandomForestRegressor(
+                n_estimators=200,
+                random_state=random_state,
+                n_jobs=-1
+            )
         }
 
-    def train_model(self, df: pd.DataFrame, target_col: str, model_name: str, problem_type: str = "regresion") -> dict:
+    def train_model(
+        self,
+        df: pd.DataFrame,
+        target_col: str,
+        problem_type: str = "regresion"
+    ) -> dict:
         """
-        Entrena un modelo de ML sobre un DataFrame dado.
+        Entrena un modelo de ML a partir de un DataFrame.
 
         Args:
-            df: DataFrame con features + target.
-            target_col: Nombre de la columna objetivo.
-            model_name: Nombre del modelo a usar ('Random Forest').
+            df: DataFrame con features y target.
+            target_col: nombre de la columna objetivo.
             problem_type: 'clasificacion' o 'regresion'.
 
         Returns:
-            dict con:
-                - pipeline: pipeline entrenado (preprocesamiento + modelo)
-                - metrics: diccionario con métricas de evaluación
+            dict con pipeline entrenado y métricas.
         """
+
+        if target_col not in df.columns:
+            raise ValueError(f"La columna target '{target_col}' no existe.")
+
         X = df.drop(columns=[target_col])
         y = df[target_col]
 
-        # Pipeline simple con ColumnTransformer mínimo
-        numeric_features = X.select_dtypes(include=np.number).columns
-        preprocessor = ColumnTransformer(transformers=[
-            ('num', Pipeline([('imputer', 'passthrough')]), numeric_features)
+        # Separación de tipos de columnas
+        numeric_features = X.select_dtypes(include=np.number).columns.tolist()
+        categorical_features = X.select_dtypes(exclude=np.number).columns.tolist()
+
+        # Pipelines de preprocesamiento
+        numeric_pipeline = Pipeline(steps=[
+            ("imputer", SimpleImputer(strategy="median"))
         ])
 
-        model = self.models[problem_type][model_name]
-        pipeline = Pipeline(steps=[('preprocessor', preprocessor), ('model', model)])
+        categorical_pipeline = Pipeline(steps=[
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("encoder", OneHotEncoder(handle_unknown="ignore"))
+        ])
 
-        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+        preprocessor = ColumnTransformer(transformers=[
+            ("num", numeric_pipeline, numeric_features),
+            ("cat", categorical_pipeline, categorical_features)
+        ])
+
+        model = self.models.get(problem_type)
+        if model is None:
+            raise ValueError("problem_type debe ser 'clasificacion' o 'regresion'.")
+
+        pipeline = Pipeline(steps=[
+            ("preprocessor", preprocessor),
+            ("model", model)
+        ])
+
+        # Split previo para evitar data leakage
+        X_train, X_test, y_train, y_test = train_test_split(
+            X,
+            y,
+            test_size=0.25,
+            random_state=self.random_state,
+            stratify=y if problem_type == "clasificacion" else None
+        )
+
         pipeline.fit(X_train, y_train)
         y_pred = pipeline.predict(X_test)
 
-        if problem_type == "regresion":
+        # Métricas
+        if problem_type == "clasificacion":
+            #En el core del proyecto se calculan métricas completas (precision, recall, F1, matriz de confusión).
             metrics = {
-                "r2_score": r2_score(y_test, y_pred),
-                "rmse": mean_squared_error(y_test, y_pred, squared=False),
-                "mae": mean_absolute_error(y_test, y_pred)
+                "accuracy": float(accuracy_score(y_test, y_pred))
             }
         else:
-            metrics = {"accuracy": accuracy_score(y_test, y_pred)}
+            metrics = {
+                "r2_score": float(r2_score(y_test, y_pred)),
+                "rmse": float(mean_squared_error(y_test, y_pred, squared=False)),
+                "mae": float(mean_absolute_error(y_test, y_pred))
+            }
 
-        return {"pipeline": pipeline, "metrics": metrics}
+        return {
+            "pipeline": pipeline,
+            "metrics": metrics
+        }
 
+
+# -------------------------
+# Ejemplo de uso
+# -------------------------
+if __name__ == "__main__":
+    # Dataset ficticio de ejemplo
+    data = {
+        "edad": [25, 32, 47, 51, 62],
+        "ingresos": [30000, 45000, 80000, 62000, 90000],
+        "segmento": ["A", "B", "A", "C", "B"],
+        "compra": [0, 1, 1, 0, 1]
+    }
+
+    df = pd.DataFrame(data)
+
+    service = MLTrainingService()
+    result = service.train_model(
+        df=df,
+        target_col="compra",
+        problem_type="clasificacion"
+    )
+
+    print("Métricas:", result["metrics"])
 
 
 # --- Predicción con pipeline serializado ---
